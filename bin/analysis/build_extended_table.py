@@ -2,11 +2,10 @@
 """Merge per-isolate MLST, CARD and plasmid results with One Health metadata."""
 import argparse
 import csv
-import glob
 import os
 
 
-def read_tsv(path, prefix=None):
+def read_tsv(path):
     rows = []
     with open(path, newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh, delimiter="\t")
@@ -16,11 +15,15 @@ def read_tsv(path, prefix=None):
 
 
 def parse_mlst(path):
-    rows = read_tsv(path)
-    if not rows:
-        return ""
-    values = list(rows[0].values())
-    return values[2] if len(values) > 2 else ""
+    # mlst writes a headerless TSV: file, scheme, ST, then the seven alleles.
+    # csv.reader is required because DictReader would treat the single data
+    # row as the header and return no records.
+    with open(path, newline="", encoding="utf-8") as fh:
+        reader = csv.reader(fh, delimiter="\t")
+        for row in reader:
+            if len(row) > 2:
+                return row[2]
+    return ""
 
 
 def is_esbl(gene):
