@@ -1,0 +1,5 @@
+# Normalize line endings to LF for cross-platform shell and Python scripts
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.conf text eol=lf
