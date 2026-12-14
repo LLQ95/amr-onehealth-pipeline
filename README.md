@@ -42,9 +42,12 @@ Environment names and paths are configured in `config/pipeline.conf`.
 
 ## Configuration
 
-Edit `config/pipeline.conf` to set the project root, taxon identifier, number
-of isolates, and the fixed random seed. The same file defines the Conda
-environments and the standard working directories.
+The project root is resolved from the location of `workflow/run_pipeline.sh`,
+so the repository can be cloned or copied to any directory and run under any
+account without editing hard-coded paths. `config/pipeline.conf` sets the
+taxon identifier, the number of isolates, the fixed random seed, and the
+Conda environments. If Conda is installed elsewhere, export `CONDA_BASE`
+before running, for example `CONDA_BASE=/opt/conda bash workflow/run_pipeline.sh`.
 
 ## Running the pipeline
 

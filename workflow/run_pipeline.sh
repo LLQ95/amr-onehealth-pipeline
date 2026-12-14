@@ -2,7 +2,10 @@
 # Reproducible AMR One Health pipeline entry point.
 set -euo pipefail
 
-PROJECT_ROOT=/shared/data-3_48T/student/amr-onehealth
+# Resolve the project root from this script's location so the pipeline runs
+# unchanged from any checkout or account without editing hard-coded paths.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 export PROJECT_ROOT
 
 # shellcheck disable=SC1091
