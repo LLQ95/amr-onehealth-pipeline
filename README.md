@@ -111,9 +111,11 @@ scripts build the country-year dataset, fit beta-binomial hierarchical
 models, run rolling-origin temporal validation and leave-one-country-out
 spatial validation, derive alert thresholds and decision-curve net benefit,
 and render journal-style vector figures. The scripts numbered `01` to `05`
-use the original six-year panel, while `10` to `14` use the extended
+use the original six-year panel, while `10` to `16` use the extended
 eight-year panel and write to a separate output directory so the two sets of
-results remain independently reproducible.
+results remain independently reproducible. Scripts `15` and `16` test the
+incremental value of cross-sector covariates, namely ESVAC veterinary sales
+and EFSA animal resistance, against the autoregressive baseline.
 
 Create an isolated R environment with the required packages. The
 conda-forge binaries avoid source compilation and keep the TMB dependency
@@ -134,7 +136,8 @@ export AMR_DATA_DIR=data/earsnet
 export AMR_OUT_DIR=results/r_output
 RSCRIPT=./envs/amr_r/bin/Rscript
 for s in 10_prepare_extended 11_fit_extended 12_rolling_validation \
-         13_alert_dca_extended 14_figures_extended; do
+         13_alert_dca_extended 14_figures_extended 15_esvac_value \
+         16_efsa_crosssector; do
   "$RSCRIPT" r/$s.R
 done
 ```
@@ -143,8 +146,12 @@ The analysis is honest about baseline strength. Across rolling origins the
 naive prior-year forecast is the most stable one-year comparator, while an
 unconstrained linear trend over-estimates future resistance; the
 leave-one-country-out results likewise favour shrinkage to the global mean
-for regions without local history. These findings are reported directly and
-set the modelling constraints for the full study.
+for regions without local history. Neither human ESAC consumption, ESVAC
+veterinary sales nor EFSA animal resistance improves the one-step forecast
+at the country-year level, and the animal-human ecological correlation is
+weak. These findings are reported directly and set the modelling constraints
+for the full study, pointing to finer spatial and temporal resolution or
+isolate-level genomic linkage rather than coarser aggregate covariates.
 
 ## Reproducibility
 
