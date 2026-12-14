@@ -33,3 +33,17 @@ safe_cleanup() {
             ;;
     esac
 }
+
+# Resolve the number of parallel workers according to the time window.
+# The full core count is used between 00:00 and 08:00; the rest of the day
+# is capped at 16 workers to share the host with other users.
+n_jobs() {
+    local cap=${DAYTIME_JOB_CAP:-16}
+    local hour
+    hour=$(date +%H)
+    if [ "$hour" -lt 8 ]; then
+        nproc
+    else
+        if [ "$cap" -lt "$(nproc)" ]; then echo "$cap"; else nproc; fi
+    fi
+}

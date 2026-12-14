@@ -1,31 +1,37 @@
 # Reproducible AMR One Health Pipeline
 
 A dry-lab pipeline that retrieves public bacterial genome assemblies, assigns
-sequence types, detects resistance genes, and records every input and output
-with a cryptographic checksum. The workflow is designed to be fully
-reproducible and to remove intermediate files automatically.
+sequence types, detects resistance genes and plasmid markers, estimates
+genome-wide distances, and attributes human isolates to non-human sectors.
+Every input and output is recorded with a cryptographic checksum, and the
+workflow removes intermediate files automatically.
 
 ## Overview
 
-The pipeline answers a focused, reproducible question for a fixed set of
-public *Escherichia coli* assemblies: which sequence type and which resistance
-genes are present in each isolate? Random sampling is controlled by a fixed
-seed, and the analysis uses a single, explicitly named MLST scheme so that
-results do not depend on automatic scheme detection.
+The pipeline has two layers. The core workflow answers a focused,
+reproducible question for a fixed set of public *Escherichia coli*
+assemblies: which sequence type and which resistance genes are present in
+each isolate? The extended workflow adds a balanced, multi-sector design
+covering human, livestock, companion-animal and environmental isolates, and
+uses Bayesian source attribution to estimate the sector composition of the
+human isolates.
 
-No wet-laboratory work is required. All inputs are downloaded from public
-repositories and keep their original accessions.
+Random sampling is controlled by a fixed seed, and MLST uses a single,
+explicitly named scheme so that results do not depend on automatic scheme
+detection. No wet-laboratory work is required. All inputs are downloaded
+from public repositories and keep their original accessions.
 
 ## Repository layout
 
 ```
 config/                pipeline parameters, including the fixed seed
-bin/common/            logging, checksum and safe cleanup helpers
-bin/download/          public assembly retrieval and checksum staging
-bin/qc/                MLST typing with a fixed scheme
+bin/common/            logging, checksum, cleanup and concurrency helpers
+bin/download/          public assembly retrieval, metadata parsing and selection
+bin/qc/                per-isolate MLST, CARD, plasmid typing and Mash
 bin/amr/               resistance gene detection using CARD
+bin/analysis/          distance matrices, feature tables and source attribution
 bin/reporting/         table building and reproducibility manifest
-workflow/              end-to-end entry point
+workflow/              end-to-end entry points
 env/                   environment notes (the version file is generated)
 ```
 
@@ -36,6 +42,9 @@ env/                   environment notes (the version file is generated)
   - `ncbi_datasets`: NCBI `datasets` command-line client
   - `mlst_env`: `mlst`
   - `abricate`: `abricate` with the CARD database
+  - `mob_suite`: `mob_typer` for plasmid replicon and mobility typing
+  - `sourcetraker`: SourceTracker2 with BIOM support
+- `mash` is available on the base path for genome-wide distance sketches.
 - Python 3.9 or newer. The reporting scripts use only the standard library.
 
 Environment names and paths are configured in `config/pipeline.conf`.
@@ -45,11 +54,11 @@ Environment names and paths are configured in `config/pipeline.conf`.
 The project root is resolved from the location of `workflow/run_pipeline.sh`,
 so the repository can be cloned or copied to any directory and run under any
 account without editing hard-coded paths. `config/pipeline.conf` sets the
-taxon identifier, the number of isolates, the fixed random seed, and the
+taxon identifier, the sector sample sizes, the fixed random seed, and the
 Conda environments. If Conda is installed elsewhere, export `CONDA_BASE`
 before running, for example `CONDA_BASE=/opt/conda bash workflow/run_pipeline.sh`.
 
-## Running the pipeline
+## Running the core pipeline
 
 ```bash
 bash workflow/run_pipeline.sh
@@ -58,6 +67,40 @@ bash workflow/run_pipeline.sh
 The driver creates the working directories, records the exact tool versions,
 and runs the download, typing, detection, and reporting stages in order. An
 exit trap removes the interim working directory even if a stage fails.
+
+## Running the extended multi-sector workflow
+
+```bash
+bash workflow/run_extended.sh        # full run, including download
+bash workflow/resume_extended.sh     # reuse existing assemblies and recompute
+```
+
+The extended workflow queries complete *E. coli* assemblies, parses the
+reported host and isolation source, classifies each isolate into one of four
+sectors, and selects a fixed number of isolates per sector with the same
+seed. Each isolate is then typed with MLST, screened with CARD and
+`mob_typer`, and sketched with Mash.
+
+Source attribution uses a presence/absence feature table of resistance genes
+and plasmid replicons. Human isolates are treated as sinks and the other
+sectors as sources. SourceTracker2 estimates the mean proportion and
+standard deviation of each source for every human sink, and
+`bin/analysis/summarize_attribution.py` aggregates the results. The output
+is an association estimate, not proof of direct transmission, because the
+selected features are shared across sectors.
+
+## Time-aware scheduling
+
+`bin/common/parallel_pool.sh` re-evaluates the allowed concurrency before
+starting every worker. The helper returns the full core count between
+00:00 and 08:00 and a capped count at other times, so a long job that crosses
+the boundary expands overnight and contracts automatically in the morning.
+The cap and the night window are set in `config/pipeline.conf`.
+
+`workflow/scale_up.sh` demonstrates a larger run by overriding the raw,
+feature and interim directories, which keeps scale-up outputs separate from
+the demonstration data. It can be submitted through `at` or `cron` so that
+the high-concurrency phase starts at midnight.
 
 ## Reproducibility
 
@@ -68,21 +111,21 @@ Reproducibility is enforced in four ways:
 2. MLST uses the named `ecoli_achtman_4` scheme instead of automatic
    detection, so tied scheme matches cannot change the result.
 3. Every staged assembly and every output file is recorded with a SHA-256
-   checksum in `results/reproducible/manifest.txt`.
-4. The hash of the final analysis table is written to
-   `results/reproducible/repro_hash.txt`, allowing independent runs to be
-   compared directly.
+   checksum in the reproducibility manifest.
+4. The hash of each final analysis table is written alongside the table,
+   allowing independent runs to be compared directly.
 
 To verify the workflow, run it twice from a clean state and confirm that both
 reproducibility hashes are identical.
 
 ## Outputs
 
-- `data/raw/isolates/`: immutable assemblies and their checksums
-- `data/processed/features/`: MLST and CARD result tables
-- `results/reproducible/analysis_table.tsv`: combined per-isolate summary
-- `results/reproducible/manifest.txt`: versions, seed and checksums
-- `results/reproducible/repro_hash.txt`: hash of the analysis table
+- `data/raw/`: immutable assemblies and their checksums
+- `data/processed/`: per-isolate MLST, CARD, plasmid and Mash results
+- `results/reproducible/`: core analysis table, manifest and hash
+- `results/extended/extended_table.tsv`: combined per-isolate multi-sector table
+- `results/extended/mash_dist.tsv`: pairwise Mash distance matrix
+- `results/extended/sourcetracker/`: mixing proportions and attribution summary
 
 ## Data provenance
 
