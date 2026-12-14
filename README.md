@@ -32,6 +32,7 @@ bin/amr/               resistance gene detection using CARD
 bin/analysis/          distance matrices, feature tables and source attribution
 bin/reporting/         table building and reproducibility manifest
 workflow/              end-to-end entry points
+r/                     R early-warning models, validation and figures
 env/                   environment notes (the version file is generated)
 ```
 
@@ -102,6 +103,49 @@ feature and interim directories, which keeps scale-up outputs separate from
 the demonstration data. It can be submitted through `at` or `cron` so that
 the high-concurrency phase starts at midnight.
 
+## Digital early-warning analysis in R
+
+The `r/` directory contains a separate, population-level analysis that turns
+public EARS-Net surveillance into a validated early-warning workflow. The
+scripts build the country-year dataset, fit beta-binomial hierarchical
+models, run rolling-origin temporal validation and leave-one-country-out
+spatial validation, derive alert thresholds and decision-curve net benefit,
+and render journal-style vector figures. The scripts numbered `01` to `05`
+use the original six-year panel, while `10` to `14` use the extended
+eight-year panel and write to a separate output directory so the two sets of
+results remain independently reproducible.
+
+Create an isolated R environment with the required packages. The
+conda-forge binaries avoid source compilation and keep the TMB dependency
+aligned.
+
+```bash
+mamba create -y -p ./envs/amr_r -c conda-forge \
+  r-base r-glmmtmb r-data.table r-ggplot2 r-lme4 r-dplyr r-tidyr \
+  r-readr r-scales r-proc r-svglite
+```
+
+Run the extended analysis from the project root. Paths are resolved from
+environment variables, with the same portable defaults used by the shell
+workflow.
+
+```bash
+export AMR_DATA_DIR=data/earsnet
+export AMR_OUT_DIR=results/r_output
+RSCRIPT=./envs/amr_r/bin/Rscript
+for s in 10_prepare_extended 11_fit_extended 12_rolling_validation \
+         13_alert_dca_extended 14_figures_extended; do
+  "$RSCRIPT" r/$s.R
+done
+```
+
+The analysis is honest about baseline strength. Across rolling origins the
+naive prior-year forecast is the most stable one-year comparator, while an
+unconstrained linear trend over-estimates future resistance; the
+leave-one-country-out results likewise favour shrinkage to the global mean
+for regions without local history. These findings are reported directly and
+set the modelling constraints for the full study.
+
 ## Reproducibility
 
 Reproducibility is enforced in four ways:
@@ -126,6 +170,8 @@ reproducibility hashes are identical.
 - `results/extended/extended_table.tsv`: combined per-isolate multi-sector table
 - `results/extended/mash_dist.tsv`: pairwise Mash distance matrix
 - `results/extended/sourcetracker/`: mixing proportions and attribution summary
+- `results/r_output_extended/`: validation tables, alert metrics, decision
+  curves and SVG figures from the eight-year R analysis
 
 ## Data provenance
 
