@@ -111,11 +111,21 @@ scripts build the country-year dataset, fit beta-binomial hierarchical
 models, run rolling-origin temporal validation and leave-one-country-out
 spatial validation, derive alert thresholds and decision-curve net benefit,
 and render journal-style vector figures. The scripts numbered `01` to `05`
-use the original six-year panel, while `10` to `16` use the extended
+use the original six-year panel, while `10` onward use the extended
 eight-year panel and write to a separate output directory so the two sets of
-results remain independently reproducible. Scripts `15` and `16` test the
-incremental value of cross-sector covariates, namely ESVAC veterinary sales
-and EFSA animal resistance, against the autoregressive baseline.
+results remain independently reproducible.
+
+The extended scripts cover the full modelling and decision workflow.
+Scripts `15` and `16` test the incremental value of ESVAC veterinary sales
+and EFSA animal resistance against the autoregressive baseline. Script `17`
+builds a geographic spatial network and `18` benchmarks all candidate
+models. Script `19` runs an autoregressive specification diagnostic, and
+`20` measures the empirical coverage of beta-binomial prediction intervals.
+Scripts `21` and `22` analyse cross-sector genomic links from Mash
+distances and the sector distribution of ESBL genes and plasmid replicons,
+with a permutation test. Script `23` evaluates resource-constrained
+prioritisation, `24` profiles the high-risk ST131 lineage, and `25` tests
+sensitivity to the event definition.
 
 Create an isolated R environment with the required packages. The
 conda-forge binaries avoid source compilation and keep the TMB dependency
@@ -135,10 +145,10 @@ workflow.
 export AMR_DATA_DIR=data/earsnet
 export AMR_OUT_DIR=results/r_output
 RSCRIPT=./envs/amr_r/bin/Rscript
-for s in 10_prepare_extended 11_fit_extended 12_rolling_validation \
-         13_alert_dca_extended 14_figures_extended 15_esvac_value \
-         16_efsa_crosssector; do
-  "$RSCRIPT" r/$s.R
+for s in r/10_*.R r/11_*.R r/12_*.R r/13_*.R r/14_*.R r/15_*.R \
+         r/16_*.R r/17_*.R r/18_*.R r/19_*.R r/20_*.R r/21_*.R \
+         r/22_*.R r/23_*.R r/24_*.R r/25_*.R; do
+  "$RSCRIPT" "$s"
 done
 ```
 
@@ -146,12 +156,25 @@ The analysis is honest about baseline strength. Across rolling origins the
 naive prior-year forecast is the most stable one-year comparator, while an
 unconstrained linear trend over-estimates future resistance; the
 leave-one-country-out results likewise favour shrinkage to the global mean
-for regions without local history. Neither human ESAC consumption, ESVAC
-veterinary sales nor EFSA animal resistance improves the one-step forecast
-at the country-year level, and the animal-human ecological correlation is
-weak. These findings are reported directly and set the modelling constraints
-for the full study, pointing to finer spatial and temporal resolution or
-isolate-level genomic linkage rather than coarser aggregate covariates.
+for regions without local history. The autoregressive diagnostic attributes
+this to the strong serial correlation and the shrinkage introduced by the
+logit link, not to the implementation. Neither human ESAC consumption, ESVAC
+veterinary sales, EFSA animal resistance nor a simple geographic spatial
+network improves the one-step forecast, and the animal-human ecological
+correlation is weak.
+
+The genomic analyses give a complementary picture. Close Mash pairs and
+common sequence types are concentrated within sectors, while ESBL genes and
+plasmid replicons span more sectors, consistent with horizontal transfer
+rather than clonal spread across sectors. Under a fixed investigation budget,
+ranking countries by alert probability detects more true rises than random
+or ranking by the previous resistance level, and this advantage holds across
+event-definition percentiles. The high-risk ST131 lineage appears in several
+sectors together with conjugative elements, although public-database sampling
+bias prevents a reservoir claim. These findings set the modelling constraints
+for the full study, pointing to finer spatial and temporal resolution,
+real travel or trade flows and isolate-level genomic linkage rather than
+coarser aggregate covariates.
 
 ## Reproducibility
 
