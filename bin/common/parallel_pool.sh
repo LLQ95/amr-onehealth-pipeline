@@ -1,7 +1,9 @@
 #!/bin/bash
-# Dynamic worker pool that re-evaluates the time-aware job cap before every
-# launch. The pool therefore expands to the full core count overnight and
-# contracts to the daytime cap without restarting the workflow.
+# Fault-tolerant worker pool. The time-aware job cap is re-evaluated before
+# every launch, so the pool expands overnight and contracts during the day.
+# A worker failure does not abort the run: pending isolates are detected from
+# missing outputs and retried across several rounds. The scheduling uses only
+# features available in bash 4.2, so it works on the system /bin/bash.
 #
 # usage: parallel_pool.sh accession_file worker_script
 set -euo pipefail
@@ -13,22 +15,60 @@ acc_file=$1
 worker=$2
 mapfile -t items < "$acc_file"
 total=${#items[@]}
-idx=0
 
-log "dynamic pool starting for $total items"
-while [ "$idx" -lt "$total" ]; do
-    cap=$(n_jobs)
-    running=$(jobs -rp | wc -l)
-    if [ "$running" -lt "$cap" ]; then
-        acc=${items[$idx]}
-        bash "$worker" "$acc" &
-        idx=$((idx + 1))
-        if [ $((idx % 25)) -eq 0 ]; then
-            log "launched $idx/$total (cap $cap, running $running)"
+is_complete() {
+    local acc=$1
+    local fb="${FEAT_BASE:-$EXT_FEATURE_DIR}"
+    [ -s "$fb/mlst/$acc.tsv" ] && [ -s "$fb/abricate/$acc.tsv" ] \
+        && [ -s "$fb/mob/$acc.tsv" ] && [ -s "$fb/mash/$acc.msh" ]
+}
+
+round=1
+while [ "$round" -le 3 ]; do
+    pending=()
+    for acc in "${items[@]}"; do
+        if is_complete "$acc"; then
+            :
+        else
+            pending+=("$acc")
         fi
+    done
+
+    if [ "${#pending[@]}" -eq 0 ]; then
+        log "all $total isolates complete"
+        break
+    fi
+
+    n=${#pending[@]}
+    log "round $round: $n pending isolates of $total"
+    idx=0
+    while [ "$idx" -lt "$n" ]; do
+        cap=$(n_jobs)
+        running=$(jobs -rp | wc -l)
+        if [ "$running" -lt "$cap" ]; then
+            acc=${pending[$idx]}
+            bash "$worker" "$acc" &
+            idx=$((idx + 1))
+        else
+            sleep 3
+        fi
+    done
+    wait
+    round=$((round + 1))
+done
+
+incomplete=0
+for acc in "${items[@]}"; do
+    if is_complete "$acc"; then
+        :
     else
-        wait -n
+        log "still incomplete: $acc"
+        incomplete=$((incomplete + 1))
     fi
 done
-wait
-log "dynamic pool finished all $total items"
+
+if [ "$incomplete" -gt 0 ]; then
+    log "$incomplete of $total isolates could not be completed"
+    exit 1
+fi
+log "pool verified all $total isolates"

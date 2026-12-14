@@ -47,3 +47,31 @@ n_jobs() {
         if [ "$cap" -lt "$(nproc)" ]; then echo "$cap"; else nproc; fi
     fi
 }
+
+# Return success when a file is non-empty and contains parseable JSON.
+valid_json() {
+    local path=$1
+    [ -s "$path" ] || return 1
+    python -c "import json,sys; json.load(open(sys.argv[1]))" "$path"
+}
+
+# Run a command until it succeeds or the attempt limit is reached. The wait
+# between attempts grows linearly to ride out transient network failures.
+# usage: retry <max_attempts> <base_delay_seconds> command [args...]
+retry() {
+    local max=$1 base_delay=$2
+    shift 2
+    local attempt=1
+    while true; do
+        if "$@"; then
+            return 0
+        fi
+        if [ "$attempt" -ge "$max" ]; then
+            log "command failed after $max attempts: $*"
+            return 1
+        fi
+        log "attempt $attempt/$max failed; retrying in ${base_delay}s"
+        sleep "$base_delay"
+        attempt=$((attempt + 1))
+    done
+}
