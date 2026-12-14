@@ -8,6 +8,7 @@ ext_out <- file.path(dirname(out_dir), "r_output_extended")
 dt <- readRDS(file.path(ext_out, "analysis_dataset_extended.rds"))
 setorder(dt, country, t)
 B <- 1000
+set.seed(20261214)
 levels <- c(0.5, 0.8, 0.9, 0.95)
 
 rbb <- function(n, p, phi) {
