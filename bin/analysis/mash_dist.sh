@@ -21,7 +21,8 @@ out="$EXT_RESULTS_DIR/mash_dist.tsv"
 mash_attempt=1
 while [ "$mash_attempt" -le 6 ]; do
     rm -f "$out"
-    if mash dist -t "$combined.msh" "$combined.msh" > "$out" && [ -s "$out" ]; then
+    if mash dist -p "$(n_jobs)" -t "$combined.msh" "$combined.msh" > "$out" \
+        && [ -s "$out" ]; then
         break
     fi
     log "mash dist attempt $mash_attempt/6 failed"
