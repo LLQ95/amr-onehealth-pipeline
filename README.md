@@ -31,6 +31,7 @@ bin/qc/                per-isolate MLST, CARD, plasmid typing and Mash
 bin/amr/               resistance gene detection using CARD
 bin/analysis/          distance matrices, feature tables and source attribution
 bin/reporting/         table building and reproducibility manifest
+bin/trade/             UN Comtrade client, bilateral flow retrieval and network
 workflow/              end-to-end entry points
 r/                     R early-warning models, validation and figures
 env/                   environment notes (the version file is generated)
@@ -176,6 +177,37 @@ for the full study, pointing to finer spatial and temporal resolution,
 real travel or trade flows and isolate-level genomic linkage rather than
 coarser aggregate covariates.
 
+## Animal-source food trade network
+
+The `bin/trade/` module builds a directed, weighted network of bilateral trade
+in live animals and meat, which provides an empirical food-supply exposure
+measure for the AMR association analysis. Data come from the UN Comtrade API.
+When `COMTRADE_API_KEY` is set the client calls the authenticated endpoint and
+sends the key through the `Ocp-Apim-Subscription-Key` header; without a key it
+uses the public preview endpoint. The key is read from the environment and is
+never written to the repository.
+
+The commodity set, years, import flow and focus reporters are configured in
+`config/trade.conf`. The default set covers live swine, live poultry, fresh and
+frozen beef, pork and poultry meat from 2020 onward, with twenty focus
+reporters while partners remain global. Import flows run from the partner to
+the reporter, so an edge describes food entering a country. Reference tables
+supply the M49 to ISO3 mapping, and aggregate partners such as the World total
+and regional groupings are removed.
+
+```bash
+# Public preview mode, or authenticated mode after exporting the key.
+export COMTRADE_API_KEY=your_key_here   # optional
+bash workflow/run_trade_network.sh
+```
+
+The retrieval writes each reporter, year and commodity combination immediately
+and resumes after an interruption, retrying rate-limit responses with the
+server-supplied delay. The network builder writes the full edge list with the
+year and commodity dimensions, an aggregate edge list, a node table with
+import and export exposure, and network statistics. The R script `r/32_trade_network.R`
+adds igraph centrality measures and renders an SVG figure.
+
 ## Reproducibility
 
 Reproducibility is enforced in four ways:
@@ -202,6 +234,8 @@ reproducibility hashes are identical.
 - `results/extended/sourcetracker/`: mixing proportions and attribution summary
 - `results/r_output_extended/`: validation tables, alert metrics, decision
   curves and SVG figures from the eight-year R analysis
+- `results/trade/`: trade edge and node tables, aggregate network, network
+  statistics, and R centrality and SVG figure from the Comtrade analysis
 
 ## Data provenance
 
