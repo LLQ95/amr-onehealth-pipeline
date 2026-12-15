@@ -52,4 +52,7 @@ retry 6 5 python "$PROJECT_ROOT/bin/analysis/build_extended_table.py" \
   --metadata "$all_metadata" --feature-dir "$EXT_FEATURE_DIR" \
   --accessions "$selected" --output "$extended_table"
 
+log "full stage 5/5: verification, descriptives and trade association"
+bash "$PROJECT_ROOT/workflow/run_full_downstream.sh"
+
 log "full-scale pipeline finished"
