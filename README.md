@@ -203,10 +203,23 @@ bash workflow/run_trade_network.sh
 
 The retrieval writes each reporter, year and commodity combination immediately
 and resumes after an interruption, retrying rate-limit responses with the
-server-supplied delay. The network builder writes the full edge list with the
-year and commodity dimensions, an aggregate edge list, a node table with
-import and export exposure, and network statistics. The R script `r/32_trade_network.R`
-adds igraph centrality measures and renders an SVG figure.
+server-supplied delay. Authenticated records split one flow across customs
+procedures, modes of transport and a second partner, so only the C00 total
+customs row with mode of transport zero and no second partner is kept to avoid
+double counting. The network builder writes the full edge list with the year
+and commodity dimensions, an aggregate edge list, a node table with import and
+export exposure, and network statistics. The R script `r/32_trade_network.R`
+adds igraph centrality measures, including weighted degree, betweenness and
+PageRank, and renders an SVG figure. PageRank is used rather than directed
+eigenvector centrality because partner nodes with only outgoing edges collapse
+the directed eigenvector to zero.
+
+With the reference key used during development, seventeen of the twenty
+configured reporters return data and the resulting network contains 111 nodes
+and 675 directed edges. Three reporters, France, India and Switzerland, return
+no rows even for the total merchandise heading, which reflects an access limit
+for that key rather than a query error; the analysis keeps the seventeen
+reporters and records the boundary explicitly.
 
 ## Reproducibility
 

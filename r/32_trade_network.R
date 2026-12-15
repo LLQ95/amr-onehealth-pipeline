@@ -27,6 +27,12 @@ graph <- graph_from_data_frame(agg, directed = TRUE,
 E(graph)$weight <- agg$trade_value
 E(graph)$log_weight <- log10(agg$trade_value)
 
+# PageRank is used instead of directed eigenvector centrality because many
+# partner nodes have only outgoing edges, which collapses the directed
+# eigenvector to zero. PageRank remains well defined on such a graph.
+page_rank_vector <- page_rank(graph, directed = TRUE,
+                              weights = E(graph)$weight)$vector
+
 centrality <- data.table(
   iso3 = V(graph)$name,
   import_value = strength(graph, mode = "in", weights = E(graph)$weight),
@@ -35,8 +41,7 @@ centrality <- data.table(
   out_degree = degree(graph, mode = "out"),
   betweenness = betweenness(graph, weights = 1 / E(graph)$weight,
                             directed = TRUE),
-  eigen = eigen_centrality(graph, directed = TRUE,
-                           weights = E(graph)$weight)$vector
+  page_rank = page_rank_vector
 )
 centrality[, `:=`(
   import_share = import_value / sum(import_value),

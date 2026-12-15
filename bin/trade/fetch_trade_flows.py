@@ -27,6 +27,20 @@ def split_csv(value):
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
+def is_total_row(row):
+    """Keep the aggregate row in authenticated data.
+
+    Authenticated records split one trade flow across customs procedures,
+    modes of transport and a second partner. The C00 total customs procedure
+    with mode of transport zero and no second partner holds the country-level
+    total and is reported by every country, so the other breakdowns are excluded
+    to avoid double counting.
+    """
+    return (str(row.get("customsCode")) == "C00"
+            and str(row.get("motCode")) == "0"
+            and row.get("partner2Code") == 0)
+
+
 def build_result(row, iso_map, name_map, flow):
     """Convert one Comtrade row, or return None for an aggregate partner."""
     reporter = int(row.get("reporterCode", -1))
@@ -92,6 +106,8 @@ def main():
                         rows = client.query_batch(reporters, year, cmd, flow,
                                                   max_records)
                         for row in rows:
+                            if not is_total_row(row):
+                                continue
                             result = build_result(row, iso_map, name_map, flow)
                             if result is None:
                                 continue
