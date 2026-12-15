@@ -104,6 +104,37 @@ feature and interim directories, which keeps scale-up outputs separate from
 the demonstration data. It can be submitted through `at` or `cron` so that
 the high-concurrency phase starts at midnight.
 
+## Full-scale downstream analysis
+
+The full-scale run processes 16,200 public *E. coli* assemblies. Once the
+per-isolate workflow has produced the all-pair Mash matrix and the extended
+table, `workflow/run_full_downstream.sh` runs the verification and analysis
+stages in order. It first calls `bin/qc/verify_full_scale.sh`, which checks
+that every accession has non-empty MLST, CARD, plasmid and Mash files and
+reports the matrix dimensions. It then builds the extended table if it is
+absent, runs the stratified descriptive statistics, and reruns the trade
+versus genomic distance association on the full sample.
+
+`bin/analysis/full_scale_descriptives.py` reports ESBL and ST131 proportions,
+the distribution of resistance gene counts and conjugative plasmid mobility
+by sector, country and sector-year, together with the sequence-type and
+mobility-ESBL colocalization tables. The trade association reuses
+`bin/analysis/trade_amr_link.py`, which aggregates Mash distances to
+undirected country pairs, merges them with the aggregated Comtrade edges, and
+reports the Mann-Whitney comparison, the trade regression, the within-trade
+Spearman correlation and permutation Mantel tests on square country matrices.
+Country names are mapped to ISO alpha-3 before merging. All paths accept
+environment overrides, so the same driver runs unchanged against the
+full-scale directory layout.
+
+`workflow/schedule_downstream.sh` waits for a running full-scale process to
+exit, confirms that the matrix and extended table are present, and only then
+launches the downstream driver. Started under `setsid`, it keeps the
+end-to-end run independent of the SSH session and writes a timestamped log to
+`logs/downstream_wait.log`. The current `full_scale.sh` also calls the
+downstream driver as its final stage, so a fresh checkout reproduces the whole
+chain from a single entry point.
+
 ## Digital early-warning analysis in R
 
 The `r/` directory contains a separate, population-level analysis that turns
