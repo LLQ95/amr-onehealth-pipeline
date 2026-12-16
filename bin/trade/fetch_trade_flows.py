@@ -85,12 +85,16 @@ def main():
 
     os.makedirs(os.path.dirname(args.raw_out), exist_ok=True)
     completed = set()
+    seen_records = set()
     if os.path.exists(args.raw_out):
         with open(args.raw_out, encoding="utf-8") as handle:
             for line in handle:
                 record = json.loads(line)
                 completed.add((record["reporter_code"], record["year"],
                                record["cmd_code"]))
+                seen_records.add((record["reporter_code"],
+                                  record["partner_code"], record["year"],
+                                  record["cmd_code"], record["flow_code"]))
 
     written = 0
     quota_hit = False
@@ -114,6 +118,13 @@ def main():
                             if result["reporter_iso3"] not in [
                                     iso_map.get(int(r), "") for r in reporters]:
                                 continue
+                            record_key = (result["reporter_code"],
+                                          result["partner_code"],
+                                          result["year"], result["cmd_code"],
+                                          result["flow_code"])
+                            if record_key in seen_records:
+                                continue
+                            seen_records.add(record_key)
                             handle.write(json.dumps(result) + "\n")
                             written += 1
                         time.sleep(0.2)
@@ -130,6 +141,13 @@ def main():
                         result = build_result(row, iso_map, name_map, flow)
                         if result is None:
                             continue
+                        record_key = (result["reporter_code"],
+                                      result["partner_code"],
+                                      result["year"], result["cmd_code"],
+                                      result["flow_code"])
+                        if record_key in seen_records:
+                            continue
+                        seen_records.add(record_key)
                         handle.write(json.dumps(result) + "\n")
                         written += 1
                     time.sleep(1.2)
